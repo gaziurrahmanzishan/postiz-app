@@ -45,6 +45,9 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/p/') ||
     nextUrl.pathname.startsWith('/provider/') ||
     nextUrl.pathname.startsWith('/icons/') ||
+    // public, the social platforms check them too
+    nextUrl.pathname === '/terms' ||
+    nextUrl.pathname === '/privacy' ||
     // the links of the review ask email, signed in or not
     nextUrl.pathname.startsWith('/review-ask/') ||
     // the page of a deletion link handles signed-out visitors itself

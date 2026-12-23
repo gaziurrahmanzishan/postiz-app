@@ -450,7 +450,7 @@ const ChromeExtensionWarning: FC<{
           )}
         </li>
         <li>
-          We will store your cookies securely to facilitate the connection.
+          {t('we_will_store_your_cookies_securely_to_facilitate_the_connec', 'We will store your cookies securely to facilitate the connection.')}
         </li>
         <li>
           {brandName} does not take responsibility for any issues arising or
@@ -609,7 +609,7 @@ export const AddProviderComponent: FC<{
 
           if (invite) {
             toaster.show(
-              'Invite link copied to clipboard, link will be available for 1 hour',
+              t('invite_link_copied_to_clipboard_link_will_be_available_for_1', 'Invite link copied to clipboard, link will be available for 1 hour'),
               'success'
             );
             modal.closeAll();

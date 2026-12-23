@@ -430,10 +430,10 @@ const Accept: FC<{ resolve: (res: boolean) => void }> = ({ resolve }) => {
       </div>
       <div className="flex gap-[10px]">
         <Button loading={loading} onClick={apply}>
-          Apply 50% discount for 3 months
+          {t('apply_50_discount_for_3_months', 'Apply 50% discount for 3 months')}
         </Button>
         <Button onClick={() => resolve(false)} className="!bg-red-800">
-          Cancel my subscription
+          {t('cancel_my_subscription', 'Cancel my subscription')}
         </Button>
       </div>
     </div>
@@ -642,7 +642,7 @@ export const MainBillingComponent: FC<{
                 setLoading(false);
                 const info = await new Promise((res) => {
                   modal.openModal({
-                    title: 'Before you cancel',
+                    title: t('before_you_cancel', 'Before you cancel'),
                     withCloseButton: true,
                     onClose: () => {
                       toast.show(
@@ -790,7 +790,7 @@ export const MainBillingComponent: FC<{
             billing,
             monthlyOrYearly === 'on' ? 'YEARLY' : 'MONTHLY'
           );
-          toast.show('Subscription updated successfully');
+          toast.show(t('subscription_updated_successfully', 'Subscription updated successfully'));
         }
         setLoading(false);
       },

@@ -257,6 +257,29 @@ export function RegisterAfter({
                   placeholder={t('label_company', 'Company')}
                 />
               </div>
+              <div className="text-[12px]">
+                {t(
+                  'by_registering_you_agree_to_our',
+                  'By registering you agree to our'
+                )}
+                &nbsp;
+                <a
+                  href="/terms"
+                  target="_blank"
+                  className="underline hover:font-bold"
+                >
+                  {t('terms_of_service', 'Terms of Service')}
+                </a>
+                &nbsp;
+                {t('and', 'and')}&nbsp;
+                <a
+                  href="/privacy"
+                  target="_blank"
+                  className="underline hover:font-bold"
+                >
+                  {t('privacy_policy', 'Privacy Policy')}
+                </a>
+              </div>
               <div className="text-center mt-6">
                 <div className="w-full flex">
                   <Button
