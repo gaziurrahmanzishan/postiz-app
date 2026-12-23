@@ -1,5 +1,6 @@
 'use client';
 
+import { brandName } from '@gitroom/helpers/utils/brand';
 import { FC, ReactNode, useCallback, useState } from 'react';
 import useSWR from 'swr';
 import { HttpStatusCode } from 'axios';
@@ -153,8 +154,8 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
             <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.22)_1px,transparent_1px)] bg-[length:7px_7px]" />
             <div className="relative w-[72px] h-[72px] rounded-[18px] bg-[#0B0A0A] border-[2px] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
               <img
-                src="/postiz.svg"
-                alt="Postiz"
+                src="/logo-mark.svg"
+                alt={brandName}
                 className="w-[40px] h-[44px]"
               />
             </div>
@@ -203,9 +204,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
                   'Only continue if you trust whoever sent you this link'
                 )}
               </Row>
-              <Row
-                icon={<path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z" />}
-              >
+              <Row icon={<path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z" />}>
                 {t(
                   'connect_link_automate',
                   'Postiz will automate your {{platform}} account: it can schedule and publish posts on your behalf',

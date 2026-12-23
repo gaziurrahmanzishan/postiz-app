@@ -5,6 +5,7 @@ import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
 import acceptLanguage from 'accept-language';
 import {
   cookieName,
+  defaultLng,
   headerName,
   languages,
 } from '@gitroom/react/translation/i18n.config';
@@ -18,10 +19,7 @@ export async function proxy(request: NextRequest) {
   const authCookie = request.cookies.get('auth') || request.headers.get('auth');
   const lng = request.cookies.has(cookieName)
     ? acceptLanguage.get(request.cookies.get(cookieName).value)
-    : acceptLanguage.get(
-        request.headers.get('Accept-Language') ||
-          request.headers.get('accept-language')
-      );
+    : defaultLng;
 
   const requestHeaders = new Headers(request.headers);
   if (lng) {

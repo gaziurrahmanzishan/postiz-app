@@ -1,11 +1,9 @@
 export const dynamic = 'force-dynamic';
+import { brandName } from '@gitroom/helpers/utils/brand';
 import { Metadata } from 'next';
 import { Activate } from '@gitroom/frontend/components/auth/activate';
-import { isGeneralServerSide } from '@gitroom/helpers/utils/is.general.server.side';
 export const metadata: Metadata = {
-  title: `${
-    isGeneralServerSide() ? 'Postiz' : 'Gitroom'
-  } - Activate your account`,
+  title: `${brandName} - Activate your account`,
   description: '',
 };
 export default async function Auth() {

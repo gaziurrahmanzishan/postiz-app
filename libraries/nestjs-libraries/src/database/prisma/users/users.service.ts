@@ -1,3 +1,4 @@
+import { brandName } from '@gitroom/helpers/utils/brand';
 import { Injectable, Logger } from '@nestjs/common';
 import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
 import { Provider, Role } from '@prisma/client';
@@ -64,11 +65,7 @@ export class UsersService {
       );
 
     this._logger.log(
-      `User login switch performed by admin ${adminId}: account ${
-        kept.id
-      } login ${switched.email} -> ${kept.email}; account ${
-        switched.id
-      } login ${kept.email} -> ${switched.email}`
+      `User login switch performed by admin ${adminId}: account ${kept.id} login ${switched.email} -> ${kept.email}; account ${switched.id} login ${kept.email} -> ${switched.email}`
     );
 
     // the swap is already committed; a notification failure must not fail it
@@ -78,8 +75,8 @@ export class UsersService {
           this._notificationService
             .sendEmail(
               account.email,
-              'Your Postiz login was changed',
-              `An administrator changed the login for your Postiz account. ` +
+              `Your ${brandName} login was changed`,
+              `An administrator changed the login for your ${brandName} account. ` +
                 `You can now sign in using ${account.email}. ` +
                 `Your subscription and plan were not changed by this switch — ` +
                 `if you intended to cancel a subscription, please do that ` +
@@ -322,7 +319,7 @@ export class UsersService {
 
       return `
       <div style="margin-top: 32px; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
-        <div style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 4px;">How is Postiz working for you?</div>
+        <div style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 4px;">How is ${brandName} working for you?</div>
         <div style="font-size: 14px; color: #4b5563; margin-bottom: 16px;">We'd love an honest review on ${platform}. It takes about 2 minutes.</div>
         <a href="${this.reviewAskLink(
           userId,

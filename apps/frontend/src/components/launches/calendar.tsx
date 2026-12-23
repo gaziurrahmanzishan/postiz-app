@@ -15,6 +15,7 @@ import {
   useNow,
 } from '@gitroom/frontend/components/launches/calendar.context';
 import dayjs from 'dayjs';
+import 'dayjs/locale/bn';
 import 'dayjs/locale/en';
 import 'dayjs/locale/he';
 import 'dayjs/locale/ru';
