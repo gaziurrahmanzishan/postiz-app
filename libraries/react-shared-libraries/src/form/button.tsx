@@ -50,6 +50,10 @@ export const Button: FC<
         `${
           secondary ? 'bg-third' : 'bg-forth text-white'
         } px-[24px] h-[40px] cursor-pointer items-center justify-center flex relative`,
+        // a background passed by the caller has to stay visible
+        !secondary &&
+          !props?.className?.includes('bg-') &&
+          'bg-gradient-to-b from-[#1877F2] to-[#0653D3]',
         props?.className
       )}
     >

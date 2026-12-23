@@ -38,7 +38,7 @@ export const LanguageToggle: FC = () => {
           onClick={change(code)}
           className={clsx(
             'px-[12px] py-[6px]',
-            current === code ? 'bg-[#612BD3] text-white' : 'text-gray-400'
+            current === code ? 'bg-[#0866FF] text-white' : 'text-gray-400'
           )}
         >
           {name}
