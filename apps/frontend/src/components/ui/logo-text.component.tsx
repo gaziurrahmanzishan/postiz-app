@@ -11,10 +11,17 @@ export const LogoTextComponent = () => {
         viewBox="0 0 64 64"
         fill="none"
       >
-        <rect width="64" height="64" rx="16" fill="#612BD3" />
-        <path d="M52 13 11 29.5l13.5 5.8L52 13Z" fill="white" />
-        <path d="M52 13 24.5 35.3V50l8-9.6L43 45 52 13Z" fill="#DCCFFA" />
-        <circle cx="50" cy="51" r="5" fill="#FC69FF" />
+        <rect width="64" height="64" rx="16" fill="#00875A" />
+        <path
+          d="M33 17H22a7 7 0 0 0-7 7v18a7 7 0 0 0 7 7h18a7 7 0 0 0 7-7V31"
+          stroke="white"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M44.2 12.8a4.8 4.8 0 0 1 6.8 6.8L34.8 35.8 25.5 38.5l2.7-9.3L44.2 12.8Z"
+          fill="white"
+        />
       </svg>
       <span className="text-[24px] font-[700] leading-none">{brandName}</span>
     </div>
