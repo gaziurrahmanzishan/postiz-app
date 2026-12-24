@@ -1,0 +1,7 @@
+project_id = "postkori-lite"
+
+[functions.postkori-publish]
+verify_jwt = false
+
+[functions.postkori-connect]
+verify_jwt = false

@@ -1,0 +1,10 @@
+{
+  "name": "PostKori",
+  "short_name": "PostKori",
+  "lang": "bn",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f0f2f4",
+  "theme_color": "#0866ff",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
