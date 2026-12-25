@@ -186,7 +186,7 @@ export const PlatformAnalytics = () => {
                 onClick={() => {
                   if (integration.refreshNeeded) {
                     toaster.show(
-                      'Please reconnect the channel from the calendar',
+                      t('please_reconnect_the_channel_from_the_calendar', 'Please reconnect the channel from the calendar'),
                       'warning'
                     );
                     return;

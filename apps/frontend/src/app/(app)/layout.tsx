@@ -6,6 +6,7 @@ import 'react-tooltip/dist/react-tooltip.css';
 import '@copilotkit/react-ui/styles.css';
 import LayoutContext from '@gitroom/frontend/components/layout/layout.context';
 import { ReactNode } from 'react';
+import { hindSiliguri } from '@gitroom/frontend/fonts/hind-siliguri/hind.siliguri.font';
 import { jakartaSans } from '@gitroom/frontend/fonts/plus-jakarta-sans/plus.jakarta.sans.font';
 import PlausibleProvider from 'next-plausible';
 import clsx from 'clsx';
@@ -21,7 +22,7 @@ import { cookies } from 'next/headers';
 import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import {
   cookieName,
-  fallbackLng,
+  defaultLng,
 } from '@gitroom/react/translation/i18n.config';
 import { HtmlComponent } from '@gitroom/frontend/components/layout/html.component';
 import Script from 'next/script';
@@ -29,12 +30,12 @@ import { ChangeDirClient } from '@gitroom/frontend/components/new-layout/change.
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
-  const language = cookieStore.get(cookieName)?.value || fallbackLng;
+  const language = cookieStore.get(cookieName)?.value || defaultLng;
   const Plausible = !!process.env.STRIPE_PUBLISHABLE_KEY
     ? PlausibleProvider
     : Fragment;
   return (
-    <html>
+    <html lang={language}>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         {!!process.env.DATAFAST_WEBSITE_ID && (
@@ -49,6 +50,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <ChangeDirClient />
       <body
         className={clsx(jakartaSans.className, 'dark text-primary !bg-primary')}
+        style={{
+          fontFamily: `${jakartaSans.style.fontFamily}, ${hindSiliguri.style.fontFamily}`,
+        }}
       >
         <VariableContextComponent
           storageProvider={

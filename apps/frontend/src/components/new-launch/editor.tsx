@@ -431,7 +431,7 @@ export const EditorWrapper: FC<{
           onClick={goBackToGlobal}
         >
           <div className="flex gap-[6px] items-center mobile:hidden">
-            <div className="w-[8px] h-[8px] rounded-full bg-[#FC69FF]" />
+            <div className="w-[8px] h-[8px] rounded-full bg-[#4DA3FF]" />
             <div className="text-[14px] font-[600]">
               {t('editing_a_specific_network', 'Editing a Specific Network')}
             </div>
@@ -819,7 +819,7 @@ export const Editor: FC<{
     onDrop: (files, _, event) => {
       if (loading) {
         toaster.show(
-          'Upload current in progress, please wait and then try again.',
+          t('upload_current_in_progress_please_wait_and_then_try_again', 'Upload current in progress, please wait and then try again.'),
           'warning'
         );
         return;

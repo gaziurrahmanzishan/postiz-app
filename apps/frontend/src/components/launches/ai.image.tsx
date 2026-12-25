@@ -99,7 +99,7 @@ ${style}
               className={clsx(
                 'cursor-pointer rounded-[4px] px-[10px] h-[30px] flex items-center text-[12px] border',
                 style === p
-                  ? 'bg-[#612BD3] border-[#612BD3] text-white'
+                  ? 'bg-[#0866FF] border-[#0866FF] text-white'
                   : 'bg-newColColor border-newBgLineColor'
               )}
             >
@@ -187,7 +187,7 @@ export const AiImage: FC<{
             </svg>
           </div>
           <div className="text-[10px] font-[600] iconBreak:hidden block">
-            {t('ai', 'AI')} Image
+            {t('ai', 'AI')} {t('image', 'Image')}
           </div>
         </div>
       </div>

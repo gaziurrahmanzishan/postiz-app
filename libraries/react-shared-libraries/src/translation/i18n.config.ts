@@ -1,5 +1,9 @@
 export const fallbackLng = 'en';
+// what a visitor who never chose a language gets, fallbackLng only fills in
+// the texts a language is missing
+export const defaultLng = 'bn';
 export const languages = [
+  defaultLng,
   fallbackLng,
   'he',
   'ru',

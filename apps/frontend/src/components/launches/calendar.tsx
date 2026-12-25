@@ -15,6 +15,7 @@ import {
   useNow,
 } from '@gitroom/frontend/components/launches/calendar.context';
 import dayjs from 'dayjs';
+import 'dayjs/locale/bn';
 import 'dayjs/locale/en';
 import 'dayjs/locale/he';
 import 'dayjs/locale/ru';
@@ -433,8 +434,9 @@ const DaySlotColumn: FC<{ option: any[]; startDate: string }> = memo(
 );
 
 export const DayView = () => {
+  const t = useT();
   const calendar = useCalendar();
-  const { integrations, posts, postDates, startDate } = calendar;
+  const { integrations, posts, postDates, startDate, loading } = calendar;
 
   // Set dayjs locale based on current language
   const currentLanguage = i18next.resolvedLanguage || 'en';
@@ -502,6 +504,19 @@ export const DayView = () => {
   return (
     <div className="flex flex-col gap-[10px] flex-1 relative">
       <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+        {!options.length && !loading && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-[8px] text-center px-[20px]">
+            <div className="text-[18px] font-[600]">
+              {t('no_slots_title', 'Add a channel first')}
+            </div>
+            <div className="text-[14px] text-textItemBlur max-w-[320px]">
+              {t(
+                'no_slots_description',
+                'Connect a social account and its posting times will show up here'
+              )}
+            </div>
+          </div>
+        )}
         {options.map((option, index) => (
           <Fragment key={option[0].time}>
             {/* sits in the 20px gap under the previous slot */}
@@ -1051,7 +1066,7 @@ export const CalendarColumn: FC<{
         className={clsx(
           'relative flex flex-col flex-1 text-white rounded-[8px] min-h-[70px]',
           display === 'month' && 'mobile:min-h-[44px]',
-          canDrop && 'border border-[#612BD3]'
+          canDrop && 'border border-[#0866FF]'
         )}
       >
         <div

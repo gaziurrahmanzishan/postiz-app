@@ -5,6 +5,7 @@ import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
 import acceptLanguage from 'accept-language';
 import {
   cookieName,
+  defaultLng,
   headerName,
   languages,
 } from '@gitroom/react/translation/i18n.config';
@@ -18,10 +19,7 @@ export async function proxy(request: NextRequest) {
   const authCookie = request.cookies.get('auth') || request.headers.get('auth');
   const lng = request.cookies.has(cookieName)
     ? acceptLanguage.get(request.cookies.get(cookieName).value)
-    : acceptLanguage.get(
-        request.headers.get('Accept-Language') ||
-          request.headers.get('accept-language')
-      );
+    : defaultLng;
 
   const requestHeaders = new Headers(request.headers);
   if (lng) {
@@ -47,6 +45,9 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/p/') ||
     nextUrl.pathname.startsWith('/provider/') ||
     nextUrl.pathname.startsWith('/icons/') ||
+    // public, the social platforms check them too
+    nextUrl.pathname === '/terms' ||
+    nextUrl.pathname === '/privacy' ||
     // the links of the review ask email, signed in or not
     nextUrl.pathname.startsWith('/review-ask/') ||
     // the page of a deletion link handles signed-out visitors itself

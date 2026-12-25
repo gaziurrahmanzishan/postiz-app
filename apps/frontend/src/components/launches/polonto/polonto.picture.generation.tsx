@@ -54,7 +54,7 @@ const GenerateTab = observer(({ store }: any) => {
       return;
     }
     if (!inputRef.current.value) {
-      toast.show('Please type your prompt', 'warning');
+      toast.show(t('please_type_your_prompt', 'Please type your prompt'), 'warning');
       return;
     }
     setLoading(true);
@@ -87,7 +87,7 @@ const GenerateTab = observer(({ store }: any) => {
         {data?.credits ? `(${data?.credits} left)` : ``}
       </div>
       <InputGroup
-        placeholder="Type your image generation prompt here..."
+        placeholder={t('type_your_image_generation_prompt_here', 'Type your image generation prompt here...')}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             handleGenerate();

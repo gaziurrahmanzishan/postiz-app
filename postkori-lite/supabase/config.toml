@@ -1,0 +1,11 @@
+project_id = "postkori-lite"
+
+[auth]
+site_url = "http://localhost:5180"
+additional_redirect_urls = ["http://localhost:5180/**"]
+
+[functions.postkori-publish]
+verify_jwt = false
+
+[functions.postkori-connect]
+verify_jwt = false

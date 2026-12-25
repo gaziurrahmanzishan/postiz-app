@@ -3,7 +3,7 @@
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import {
   cookieName,
-  fallbackLng,
+  defaultLng,
   languages,
 } from '@gitroom/react/translation/i18n.config';
 import i18next from 'i18next';
@@ -23,6 +23,7 @@ countries.registerLocale(countriesEn);
 
 const getCountryCodeForFlag = (languageCode: string) => {
   // For multi-region languages, here are some common defaults
+  if (languageCode === 'bn') return 'BD';
   if (languageCode === 'en') return 'GB';
   if (languageCode === 'es') return 'ES';
   if (languageCode === 'ar') return 'SA';
@@ -62,9 +63,9 @@ const getCountryCodeForFlag = (languageCode: string) => {
 };
 
 export const ChangeLanguageComponent = () => {
-  const currentLanguage = i18next.resolvedLanguage || fallbackLng;
+  const currentLanguage = i18next.resolvedLanguage || defaultLng;
   const availableLanguages = languages;
-  const [_, setCookie] = useCookie(cookieName, currentLanguage || fallbackLng);
+  const [_, setCookie] = useCookie(cookieName, currentLanguage || defaultLng);
   const modals = useModals();
   const t = useT();
 
@@ -123,7 +124,7 @@ export const ChangeLanguageComponent = () => {
 };
 export const LanguageComponent = () => {
   const modal = useModals();
-  const currentLanguage = i18next.resolvedLanguage || fallbackLng;
+  const currentLanguage = i18next.resolvedLanguage || defaultLng;
   const t = useT();
   const openModal = () => {
     modal.openModal({
