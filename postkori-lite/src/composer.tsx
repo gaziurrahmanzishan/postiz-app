@@ -1,6 +1,8 @@
-import { ChangeEvent, FormEvent, useState } from 'react';
+import { ChangeEvent, FormEvent, useRef, useState } from 'react';
+import { Avatar } from './avatar';
 import { bn, Channel, db, inputTime, platformName, Post, rpc, sameDay } from './lib';
 import { Images } from './calendar';
+import { Preview } from './preview';
 
 const firstTime = (day: Date) => {
   const soon = new Date(Date.now() + 60 * 60000);
@@ -26,9 +28,10 @@ export const Composer = ({
   const [content, setContent] = useState(post?.content || '');
   const [media, setMedia] = useState<string[]>(post?.media || []);
   const [when, setWhen] = useState(post ? inputTime(new Date(post.scheduled_at)) : firstTime(day));
-  const [chosen, setChosen] = useState<string[]>(
-    post ? post.postkori_targets.map((t) => t.channel_id!) : channels.map((c) => c.id)
-  );
+  // Starts empty on purpose, so a post never reaches a page nobody picked
+  const [chosen, setChosen] = useState<string[]>(post ? post.postkori_targets.map((t) => t.channel_id!) : []);
+  const [search, setSearch] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
 
@@ -56,13 +59,37 @@ export const Composer = ({
   const telegram = channels.some((c) => c.platform === 'telegram' && chosen.includes(c.id));
   const limit = media.length ? 1024 : 4096;
 
+  const picked = channels.filter((c) => chosen.includes(c.id));
+  const found = channels.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const allFound = found.length > 0 && found.every((c) => chosen.includes(c.id));
+  const toggleFound = () => {
+    const ids = found.map((c) => c.id);
+    setChosen((l) => (allFound ? l.filter((id) => !ids.includes(id)) : [...new Set([...l, ...ids])]));
+  };
+
+  const problemWith = (at: Date, now: boolean) => {
+    if (!picked.length) return 'অন্তত একটা পেজ বা চ্যানেল বেছে নিন।';
+    if (!content.trim() && !media.length) return 'কিছু লিখুন, অথবা একটা ছবি দিন।';
+    if (isNaN(+at)) return 'পোস্টের সময় দিন।';
+    if (!now && at < new Date()) {
+      return 'সময়টা পার হয়ে গেছে। সামনের একটা সময় দিন, অথবা "এখনই পোস্ট করুন" চাপুন।';
+    }
+    if (telegram && content.length > limit) {
+      return `Telegram-এ ${media.length ? 'ছবিসহ ' : ''}সর্বোচ্চ ${bn(limit)} অক্ষর দেওয়া যায়।`;
+    }
+    return '';
+  };
+  const askNow = () => {
+    const problem = problemWith(new Date(), true);
+    setError(problem);
+    if (!problem) dialog.current?.showModal();
+  };
+
   const save = async (now: boolean) => {
     const at = now ? new Date() : new Date(when);
-    if (isNaN(+at)) return setError('পোস্টের সময় দিন।');
-    if (!now && at < new Date()) return setError('সময়টা পার হয়ে গেছে। সামনের একটা সময় দিন, অথবা "এখনই পোস্ট করুন" চাপুন।');
-    if (telegram && content.length > limit) {
-      return setError(`Telegram-এ ${media.length ? 'ছবিসহ ' : ''}সর্বোচ্চ ${bn(limit)} অক্ষর দেওয়া যায়।`);
-    }
+    const wrong = problemWith(at, now);
+    setError(wrong);
+    if (wrong) return;
     setBusy(now ? 'পাঠাচ্ছি…' : 'রাখছি…');
     const problem = await rpc('postkori_save_post', {
       p_id: post?.id || null,
@@ -89,8 +116,9 @@ export const Composer = ({
     );
   }
   return (
+    <div className="split">
     <form
-      className="card narrow"
+      className="card"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         save(false);
@@ -99,15 +127,33 @@ export const Composer = ({
       <h1>{post ? 'পোস্ট বদলান' : 'নতুন পোস্ট'}</h1>
       <fieldset>
         <legend>কোথায় যাবে</legend>
+        <div className="row between picker">
+          <span>{picked.length ? `${bn(picked.length)}টি বাছা হয়েছে` : 'কোনোটা বাছা হয়নি'}</span>
+          {found.length > 1 && (
+            <button type="button" onClick={toggleFound}>{allFound ? 'সব বাদ দিন' : 'সব বাছুন'}</button>
+          )}
+        </div>
+        {channels.length > 5 && (
+          <input
+            type="search"
+            aria-label="পেজ খুঁজুন"
+            placeholder="পেজের নাম দিয়ে খুঁজুন"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+          />
+        )}
+        {!found.length && <p className="hint">এই নামে কোনো পেজ নেই।</p>}
         <div className="chips">
-          {channels.map((c) => (
+          {found.map((c) => (
             <label key={c.id} className="chip">
               <input
                 type="checkbox"
                 checked={chosen.includes(c.id)}
                 onChange={() => setChosen((l) => (l.includes(c.id) ? l.filter((x) => x !== c.id) : [...l, c.id]))}
               />
-              {c.name} <small>{platformName[c.platform]}</small>
+              <Avatar channel={c} />
+              <span>{c.name} <small>{platformName[c.platform]}</small></span>
             </label>
           ))}
         </div>
@@ -131,8 +177,34 @@ export const Composer = ({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
         <button className="primary" disabled={!!busy}>{busy || 'শিডিউল করুন'}</button>
-        <button type="button" disabled={!!busy} onClick={() => save(true)}>এখনই পোস্ট করুন</button>
+        <button type="button" disabled={!!busy} onClick={askNow}>এখনই পোস্ট করুন</button>
       </div>
     </form>
+    <Preview channels={picked} content={content} media={media} />
+    <dialog ref={dialog} aria-labelledby="ask-title">
+      <h2 id="ask-title">{bn(picked.length)}টি জায়গায় এখনই পোস্ট হবে</h2>
+      <ul className="targets">
+        {picked.map((c) => (
+          <li key={c.id} className="who">
+            <Avatar channel={c} />
+            <span>{c.name} <small>{platformName[c.platform]}</small></span>
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            dialog.current?.close();
+            save(true);
+          }}
+        >
+          হ্যাঁ, পোস্ট করুন
+        </button>
+        <button type="button" autoFocus onClick={() => dialog.current?.close()}>ফিরে যান</button>
+      </div>
+    </dialog>
+    </div>
   );
 };

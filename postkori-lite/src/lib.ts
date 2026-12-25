@@ -11,7 +11,7 @@ export const db = createClient(
 );
 
 export type Platform = 'telegram' | 'facebook';
-export type Channel = { id: string; platform: Platform; name: string; username: string | null };
+export type Channel = { id: string; platform: Platform; name: string; username: string | null; external_id: string };
 export type Target = {
   id: string;
   channel_id: string | null;

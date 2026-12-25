@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { Avatar } from './avatar';
 import { Channel, db, explainOr, Platform, platformName, rpc } from './lib';
 
 type Page = { id: string; name: string };
@@ -25,19 +26,22 @@ export const Channels = ({ channels, reload }: { channels: Channel[]; reload: ()
         <ul className="targets">
           {channels.map((c) => (
             <li key={c.id} className="row between">
-              <span>{c.name} <small>{platformName[c.platform]}</small></span>
+              <span className="who">
+                <Avatar channel={c} size={36} />
+                <span>{c.name} <small>{platformName[c.platform]}</small></span>
+              </span>
               <button className="danger" onClick={() => remove(c)}>সরান</button>
             </li>
           ))}
         </ul>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
-      <Connect reload={reload} />
+      <Connect channels={channels} reload={reload} />
     </div>
   );
 };
 
-const Connect = ({ reload }: { reload: () => void }) => {
+const Connect = ({ channels, reload }: { channels: Channel[]; reload: () => void }) => {
   const [platform, setPlatform] = useState<Platform>('telegram');
   const [token, setToken] = useState('');
   const [code, setCode] = useState(currentCode);
@@ -116,7 +120,12 @@ const Connect = ({ reload }: { reload: () => void }) => {
         <div className="stack">
           <strong>কোন পেজ যোগ করবেন?</strong>
           {pages.map((p) => (
-            <button type="button" key={p.id} disabled={busy} onClick={() => send(p.id)}>{p.name}</button>
+            <button type="button" key={p.id} className="who" disabled={busy} onClick={() => send(p.id)}>
+              <Avatar channel={{ platform: 'facebook', name: p.name, external_id: p.id }} />
+              <span>
+                {p.name} {channels.some((c) => c.external_id === p.id) && <small>আগে যোগ করা, চাপলে টোকেন নতুন হবে</small>}
+              </span>
+            </button>
           ))}
         </div>
       )}

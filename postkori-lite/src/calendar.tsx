@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { bn, dayTitle, db, editable, explain, monthTitle, platformName, Post, rpc, sameDay, Target, time } from './lib';
+import { Avatar } from './avatar';
+import { bn, Channel, dayTitle, db, editable, explain, monthTitle, platformName, Post, rpc, sameDay, Target, time } from './lib';
 
 const statusText: Record<Target['status'], string> = {
   pending: 'অপেক্ষায়',
@@ -13,7 +14,10 @@ const worst = (post: Post) =>
   ) || 'pending';
 
 export const Calendar = ({
-  posts,
+  posts: all,
+  channels,
+  only,
+  setOnly,
   day,
   setDay,
   reload,
@@ -21,12 +25,18 @@ export const Calendar = ({
   write,
 }: {
   posts: Post[];
+  channels: Channel[];
+  only: string;
+  setOnly: (id: string) => void;
   day: Date;
   setDay: (d: Date) => void;
   reload: () => void;
   edit: (p: Post) => void;
   write: () => void;
 }) => {
+  // A channel that was removed meanwhile must not leave the calendar empty
+  const filter = channels.some((c) => c.id === only) ? only : '';
+  const posts = filter ? all.filter((p) => p.postkori_targets.some((t) => t.channel_id === filter)) : all;
   const first = new Date(day.getFullYear(), day.getMonth(), 1);
   // Saturday starts the week in Bangladesh
   const lead = (first.getDay() + 1) % 7;
@@ -40,7 +50,7 @@ export const Calendar = ({
   const today = of(day);
 
   return (
-    <div className="split">
+    <div className="split wide">
       <section className="card">
         <div className="row between">
           <h1>{monthTitle(day)}</h1>
@@ -50,6 +60,15 @@ export const Calendar = ({
             <button onClick={() => move(1)} aria-label="পরের মাস">›</button>
           </div>
         </div>
+        {channels.length > 1 && (
+          <label className="filter">
+            <span>কোন পেজের পোস্ট</span>
+            <select value={filter} onChange={(e) => setOnly(e.target.value)}>
+              <option value="">সব পেজ ও চ্যানেল</option>
+              {channels.map((c) => <option key={c.id} value={c.id}>{c.name} ({platformName[c.platform]})</option>)}
+            </select>
+          </label>
+        )}
         <div className="grid">
           {['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র'].map((name) => (
             <div key={name} className="weekday">{name}</div>
@@ -65,6 +84,15 @@ export const Calendar = ({
                 onClick={() => setDay(d)}
               >
                 <span>{bn(d.getDate())}</span>
+                <span className="entries">
+                  {items.slice(0, 2).map((p) => (
+                    <span key={p.id} className={`entry ${worst(p)}`}>
+                      <b>{time(p.scheduled_at)}</b>
+                      <span>{p.content.trim() || 'ছবি'}</span>
+                    </span>
+                  ))}
+                  {items.length > 2 && <small>আরও {bn(items.length - 2)}টি</small>}
+                </span>
                 <span className="dots">
                   {items.slice(0, 4).map((p) => <i key={p.id} className={worst(p)} />)}
                 </span>
@@ -77,17 +105,27 @@ export const Calendar = ({
         <h2>{dayTitle(day)}</h2>
         {!today.length && (
           <div className="card empty">
-            <p>এই দিনে কোনো পোস্ট নেই।</p>
+            <p>{filter ? 'এই দিনে এই পেজের কোনো পোস্ট নেই।' : 'এই দিনে কোনো পোস্ট নেই।'}</p>
             <button className="primary" onClick={write}>পোস্ট লিখুন</button>
           </div>
         )}
-        {today.map((p) => <PostCard key={p.id} post={p} reload={reload} edit={edit} />)}
+        {today.map((p) => <PostCard key={p.id} post={p} channels={channels} reload={reload} edit={edit} />)}
       </section>
     </div>
   );
 };
 
-const PostCard = ({ post, reload, edit }: { post: Post; reload: () => void; edit: (p: Post) => void }) => {
+const PostCard = ({
+  post,
+  channels,
+  reload,
+  edit,
+}: {
+  post: Post;
+  channels: Channel[];
+  reload: () => void;
+  edit: (p: Post) => void;
+}) => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const act = async (name: string, id: string, publish = false) => {
@@ -108,7 +146,16 @@ const PostCard = ({ post, reload, edit }: { post: Post; reload: () => void; edit
         {post.postkori_targets.map((t) => (
           <li key={t.id}>
             <div className="row between">
-              <span>{t.channel_name} <small>{platformName[t.platform]}</small></span>
+              <span className="who">
+                <Avatar
+                  channel={{
+                    platform: t.platform,
+                    name: t.channel_name,
+                    external_id: channels.find((c) => c.id === t.channel_id)?.external_id || '',
+                  }}
+                />
+                <span>{t.channel_name} <small>{platformName[t.platform]}</small></span>
+              </span>
               <span className={`badge ${t.status}`}>{statusText[t.status]}</span>
             </div>
             {t.error && <p className="reason">{explain(t.error)}</p>}
@@ -140,7 +187,7 @@ const PostCard = ({ post, reload, edit }: { post: Post; reload: () => void; edit
   );
 };
 
-export const Images = ({ paths, remove }: { paths: string[]; remove?: (path: string) => void }) => {
+export const useImageUrls = (paths: string[]) => {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const key = paths.join('|');
   useEffect(() => {
@@ -156,6 +203,11 @@ export const Images = ({ paths, remove }: { paths: string[]; remove?: (path: str
       current = false;
     };
   }, [key]);
+  return urls;
+};
+
+export const Images = ({ paths, remove }: { paths: string[]; remove?: (path: string) => void }) => {
+  const urls = useImageUrls(paths);
   if (!paths.length) return null;
   return (
     <div className="images">

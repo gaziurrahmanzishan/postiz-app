@@ -143,13 +143,14 @@ const Home = ({ userId }: { userId: string }) => {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [failed, setFailed] = useState(false);
+  const [only, setOnly] = useState('');
 
   const month = `${day.getFullYear()}-${day.getMonth()}`;
   const load = useCallback(async () => {
     const [year, m] = month.split('-').map(Number);
     const [mine, list, items] = await Promise.all([
       db.from('postkori_members').select('user_id'),
-      db.from('postkori_channels').select('id, platform, name, username').order('created_at'),
+      db.from('postkori_channels').select('id, platform, name, username, external_id').order('created_at'),
       db
         .from('postkori_posts')
         .select('id, content, media, scheduled_at, postkori_targets (id, channel_id, channel_name, platform, status, attempts, url, error)')
@@ -175,6 +176,7 @@ const Home = ({ userId }: { userId: string }) => {
   const open = (next: Tab, post: Post | null = null) => {
     setEditing(post);
     setTab(next);
+    window.scrollTo(0, 0);
   };
 
   if (member === null) {
@@ -220,7 +222,17 @@ const Home = ({ userId }: { userId: string }) => {
       <main>
         {failed && <p className="error" role="alert">নতুন তথ্য আনা যাচ্ছে না। নিচে আগের তথ্য দেখছেন।</p>}
         {tab === 'calendar' && (
-          <Calendar posts={posts} day={day} setDay={setDay} reload={load} edit={(p) => open('compose', p)} write={() => open('compose')} />
+          <Calendar
+            posts={posts}
+            channels={channels}
+            only={only}
+            setOnly={setOnly}
+            day={day}
+            setDay={setDay}
+            reload={load}
+            edit={(p) => open('compose', p)}
+            write={() => open('compose')}
+          />
         )}
         {tab === 'compose' && (
           <Composer
