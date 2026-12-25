@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Channel } from './lib';
+import { Brand, Channel } from './lib';
 
-const colours = ['#0047b2', '#007a3d', '#a3341f', '#6b3fa0', '#8a5a00', '#0b6b75'];
+const colours = ['#0f5c33', '#1f6f8b', '#a3341f', '#6b3fa0', '#8a5a00', '#37474f'];
 
 export const Avatar = ({ channel, size = 28 }: { channel: Pick<Channel, 'platform' | 'name' | 'external_id'>; size?: number }) => {
   const [broken, setBroken] = useState(false);
@@ -21,5 +21,16 @@ export const Avatar = ({ channel, size = 28 }: { channel: Pick<Channel, 'platfor
         [...name.trim()][0]
       )}
     </span>
+  );
+};
+
+export const BrandAvatar = ({ brand, channels, size }: { brand: Brand; channels: Channel[]; size?: number }) => {
+  const page = channels.find((c) => c.brand_id === brand.id && c.platform === 'facebook');
+  return (
+    <Avatar
+      key={page?.external_id}
+      channel={{ platform: 'facebook', name: brand.name, external_id: page?.external_id || '' }}
+      size={size}
+    />
   );
 };

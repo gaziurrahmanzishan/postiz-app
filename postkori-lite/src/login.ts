@@ -1,7 +1,7 @@
-import { Platform } from './lib';
+import type { Platform } from './lib';
 
 export type LoginPlatform = Extract<Platform, 'youtube' | 'tiktok'>;
-type Back = { platform: LoginPlatform; code: string };
+type Started = { state: string; platform: LoginPlatform; brand: string };
 
 // Must be the address saved in the Google and TikTok apps, letter by letter
 export const redirectUri = `${location.origin}/`;
@@ -9,31 +9,32 @@ export const redirectUri = `${location.origin}/`;
 // Google and TikTok send the user back with these in the address. They are taken out
 // before the database client starts, it would read them as a login of its own.
 const query = new URLSearchParams(location.search);
-const saved = localStorage.getItem('postkori-login') || '';
-let back: Back | null = null;
-export let loginRefused = false;
+let code: string | null = null;
+export let cameBack: (Started & { refused: boolean }) | null = null;
 if (query.has('state')) {
-  if (saved && query.get('state') === saved && query.get('code')) {
-    back = { platform: saved.split('-')[0] as LoginPlatform, code: query.get('code')! };
-  } else {
-    loginRefused = true;
+  const started: Started | null = JSON.parse(localStorage.getItem('postkori-login') || 'null');
+  if (started) {
+    code = query.get('state') === started.state ? query.get('code') : null;
+    cameBack = { ...started, refused: !code };
   }
   localStorage.removeItem('postkori-login');
   history.replaceState(null, '', location.pathname);
 }
-export const cameFromLogin = !!back || loginRefused;
-export const loginPlatform = (saved.split('-')[0] || 'youtube') as LoginPlatform;
 
-// A code works once
-export const takeLogin = () => {
-  const login = back;
-  back = null;
-  return login;
+export const forgetLogin = () => {
+  cameBack = null;
 };
 
-export const goToLogin = (platform: LoginPlatform, clientId: string) => {
-  const state = `${platform}-${crypto.randomUUID()}`;
-  localStorage.setItem('postkori-login', state);
+// A code works once
+export const takeCode = () => {
+  const once = code;
+  code = null;
+  return once;
+};
+
+export const goToLogin = (platform: LoginPlatform, clientId: string, brand: string) => {
+  const state = crypto.randomUUID();
+  localStorage.setItem('postkori-login', JSON.stringify({ state, platform, brand }));
   const common = { redirect_uri: redirectUri, response_type: 'code', state };
   location.href =
     platform === 'youtube'
@@ -49,5 +50,7 @@ export const goToLogin = (platform: LoginPlatform, clientId: string) => {
           ...common,
           client_key: clientId,
           scope: 'user.info.basic,video.upload',
+          // Always ask, each brand has an account of its own
+          disable_auto_auth: '1',
         })}`;
 };

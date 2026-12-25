@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Avatar } from './avatar';
 import { useImageUrls } from './calendar';
+import { PlatformIcon } from './icons';
 import { bn, Channel, isVideo, Platform, platformName } from './lib';
 
 export const Preview = ({
@@ -28,13 +29,15 @@ export const Preview = ({
         {platforms.length > 1 && (
           <div className="row">
             {platforms.map((p) => (
-              <button type="button" key={p} aria-pressed={p === platform} onClick={() => setWanted(p)}>{platformName[p]}</button>
+              <button type="button" key={p} className="round" aria-label={platformName[p]} aria-pressed={p === platform} onClick={() => setWanted(p)}>
+                <PlatformIcon platform={p} />
+              </button>
             ))}
           </div>
         )}
       </div>
       {!channel || (!content.trim() && !media.length) ? (
-        <p className="hint">{channel ? 'লেখা বা ছবি দিলে এখানে দেখা যাবে।' : 'একটা পেজ বা চ্যানেল বাছলে এখানে দেখা যাবে।'}</p>
+        <p className="hint">{channel ? 'লেখা বা ছবি দিলে এখানে দেখা যাবে।' : 'ব্র্যান্ড বাছলে এখানে দেখা যাবে।'}</p>
       ) : (
         <div className={`mock ${platform}`}>
           <div className="row mock-head">

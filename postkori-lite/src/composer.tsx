@@ -1,6 +1,10 @@
 import { ChangeEvent, FormEvent, useRef, useState } from 'react';
-import { Avatar } from './avatar';
-import { bn, Channel, db, explain, inputTime, isVideo, platformName, Post, rpc, sameDay } from './lib';
+import { BrandAvatar } from './avatar';
+import { Icon, PlatformIcon } from './icons';
+import {
+  bn, Brand, Channel, db, explain, inputTime, isVideo, Platform, platformName, platforms, Post, rpc, sameDay,
+  videoOnly,
+} from './lib';
 import { Images } from './calendar';
 import { Preview } from './preview';
 
@@ -9,29 +13,42 @@ const firstTime = (day: Date) => {
   if (sameDay(day, new Date()) || day < soon) return inputTime(soon);
   return inputTime(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 10));
 };
+const firstLine = (text: string) => text.trim().split('\n')[0].replace(/[<>]/g, '').slice(0, 100);
 
 export const Composer = ({
   post,
+  brandId,
   day,
   userId,
+  brands,
   channels,
-  connect,
+  openBrand,
   done,
 }: {
   post: Post | null;
+  brandId: string;
   day: Date;
   userId: string;
+  brands: Brand[];
   channels: Channel[];
-  connect: () => void;
+  openBrand: (id: string) => void;
   done: (at: Date) => void;
 }) => {
+  const before = channels.filter((c) => post?.postkori_targets.some((t) => t.channel_id === c.id));
+  // Without a brand picked on the way here it starts empty, so a post never reaches a page nobody picked
+  const [chosen, setChosen] = useState<string[]>(
+    post ? [...new Set(before.map((c) => c.brand_id!))] : brandId ? [brandId] : []
+  );
   const [content, setContent] = useState(post?.content || '');
   const [media, setMedia] = useState<string[]>(post?.media || []);
+  const [off, setOff] = useState<Platform[]>(
+    post
+      ? platforms.filter((p) => !before.some((c) => c.platform === p) && (!videoOnly(p) || isVideo(post.media[0])))
+      : []
+  );
   const [options, setOptions] = useState({ title: '', privacy: 'public', kids: false, ...post?.options });
+  const [later, setLater] = useState(!!post || !sameDay(day, new Date()));
   const [when, setWhen] = useState(post ? inputTime(new Date(post.scheduled_at)) : firstTime(day));
-  // Starts empty on purpose, so a post never reaches a page nobody picked
-  const [chosen, setChosen] = useState<string[]>(post ? post.postkori_targets.map((t) => t.channel_id!) : []);
-  const [search, setSearch] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -62,31 +79,29 @@ export const Composer = ({
     setBusy('');
   };
 
-  const has = (platform: Channel['platform']) => channels.some((c) => c.platform === platform && chosen.includes(c.id));
+  const video = isVideo(media[0]);
+  const inBrands = channels.filter((c) => c.brand_id && chosen.includes(c.brand_id));
+  const picked = inBrands.filter((c) => !off.includes(c.platform) && (video || !videoOnly(c.platform)));
+  const has = (platform: Platform) => picked.some((c) => c.platform === platform);
   const telegram = has('telegram');
   const youtube = has('youtube');
   const limit = media.length ? 1024 : 4096;
-
-  const picked = channels.filter((c) => chosen.includes(c.id));
-  const found = channels.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const allFound = found.length > 0 && found.every((c) => chosen.includes(c.id));
-  const toggleFound = () => {
-    const ids = found.map((c) => c.id);
-    setChosen((l) => (allFound ? l.filter((id) => !ids.includes(id)) : [...new Set([...l, ...ids])]));
-  };
+  const shownTitle = options.title || firstLine(content);
 
   const problemWith = (at: Date, now: boolean) => {
-    if (!picked.length) return 'অন্তত একটা পেজ বা চ্যানেল বেছে নিন।';
-    if (!content.trim() && !media.length) return 'কিছু লিখুন, অথবা একটা ছবি দিন।';
-    if ((youtube || has('tiktok')) && !isVideo(media[0])) return explain('video_needed');
-    if (youtube && !options.title.trim()) return explain('title_needed');
+    if (!chosen.length) return 'কোন ব্র্যান্ডের পোস্ট, সেটা বেছে নিন।';
+    if (!content.trim() && !media.length) return 'ক্যাপশন লিখুন, অথবা একটা ছবি বা ভিডিও দিন।';
+    if (!picked.length) {
+      return !video && inBrands.some((c) => videoOnly(c.platform) && !off.includes(c.platform))
+        ? explain('video_needed')
+        : 'অন্তত একটা প্ল্যাটফর্ম চালু রাখুন।';
+    }
+    if (youtube && !shownTitle.trim()) return explain('title_needed');
     if (youtube && (/[<>]/.test(options.title + content) || new Blob([content]).size > 5000)) {
       return 'YouTube-এর লেখায় < বা > দেওয়া যায় না, আর লেখাটা খুব লম্বা হলেও নেয় না। একটু বদলে দিন।';
     }
     if (isNaN(+at)) return 'পোস্টের সময় দিন।';
-    if (!now && at < new Date()) {
-      return 'সময়টা পার হয়ে গেছে। সামনের একটা সময় দিন, অথবা "এখনই পোস্ট করুন" চাপুন।';
-    }
+    if (!now && at < new Date()) return 'সময়টা পার হয়ে গেছে। সামনের একটা সময় দিন, অথবা "এখনই" বেছে নিন।';
     if (telegram && content.length > limit) {
       return `Telegram-এ ${media.length ? 'ছবি বা ভিডিওসহ ' : ''}সর্বোচ্চ ${bn(limit)} অক্ষর দেওয়া যায়।`;
     }
@@ -109,8 +124,8 @@ export const Composer = ({
       p_content: content,
       p_media: media,
       p_scheduled_at: at.toISOString(),
-      p_channels: chosen,
-      p_options: options,
+      p_channels: picked.map((c) => c.id),
+      p_options: { ...options, title: shownTitle },
     });
     if (problem) {
       setBusy('');
@@ -121,123 +136,174 @@ export const Composer = ({
     done(at);
   };
 
+  const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
+
   if (!channels.length) {
     return (
       <section className="card empty narrow">
-        <p>পোস্ট করার আগে একটা চ্যানেল যোগ করুন।</p>
-        <button className="primary" onClick={connect}>চ্যানেল যোগ করুন</button>
+        <h1>আগে একটা ব্র্যান্ড যোগ করুন</h1>
+        <p>ব্র্যান্ডের Facebook পেজ যুক্ত করলেই পোস্ট শুরু করতে পারবেন।</p>
+        <button className="primary" onClick={() => openBrand('')}>ব্র্যান্ড যোগ করুন</button>
       </section>
     );
   }
   return (
-    <div className="split">
-    <form
-      className="card"
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault();
-        save(false);
-      }}
-    >
+    <>
       <h1>{post ? 'পোস্ট বদলান' : 'নতুন পোস্ট'}</h1>
-      <fieldset>
-        <legend>কোথায় যাবে</legend>
-        <div className="row between picker">
-          <span>{picked.length ? `${bn(picked.length)}টি বাছা হয়েছে` : 'কোনোটা বাছা হয়নি'}</span>
-          {found.length > 1 && (
-            <button type="button" onClick={toggleFound}>{allFound ? 'সব বাদ দিন' : 'সব বাছুন'}</button>
-          )}
-        </div>
-        {channels.length > 5 && (
-          <input
-            type="search"
-            aria-label="পেজ খুঁজুন"
-            placeholder="পেজের নাম দিয়ে খুঁজুন"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-          />
-        )}
-        {!found.length && <p className="hint">এই নামে কোনো পেজ নেই।</p>}
-        <div className="chips">
-          {found.map((c) => (
-            <label key={c.id} className="chip">
-              <input
-                type="checkbox"
-                checked={chosen.includes(c.id)}
-                onChange={() => setChosen((l) => (l.includes(c.id) ? l.filter((x) => x !== c.id) : [...l, c.id]))}
-              />
-              <Avatar channel={c} />
-              <span>{c.name} <small>{platformName[c.platform]}</small></span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      {youtube && (
-        <fieldset className="stack">
-          <legend>YouTube-এর জন্য</legend>
-          <label>
-            শিরোনাম
-            <input
-              maxLength={100}
-              value={options.title}
-              onChange={(e) => setOptions({ ...options, title: e.target.value })}
+      <div className="split">
+        <form
+          className="stack steps"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            if (later) save(false);
+            else askNow();
+          }}
+        >
+          <section className="card">
+            <h2><b>{bn(1)}</b> কোন ব্র্যান্ড?</h2>
+            <div className="brands">
+              {brands.map((b) => (
+                <button type="button" key={b.id} aria-pressed={chosen.includes(b.id)} onClick={() => setChosen((l) => toggle(l, b.id))}>
+                  <BrandAvatar brand={b} channels={channels} size={36} />
+                  <span className="grow">{b.name}</span>
+                  <i><Icon name="check" size={16} /></i>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="card">
+            <h2><b>{bn(2)}</b> কোথায় যাবে?</h2>
+            {!chosen.length && <p className="hint">আগে ব্র্যান্ড বাছুন।</p>}
+            {chosen.length > 0 && (
+              <div className="places">
+                {platforms.map((p) => {
+                  const there = inBrands.filter((c) => c.platform === p);
+                  // Telegram is an extra, it shows only when it is in use
+                  if (!there.length && p === 'telegram') return null;
+                  if (!there.length) {
+                    return (
+                      <button type="button" key={p} className="missing" onClick={() => openBrand(chosen[0])}>
+                        <PlatformIcon platform={p} size={32} />
+                        <span className="grow">{platformName[p]} <small>যুক্ত নেই, চাপ দিয়ে যুক্ত করুন</small></span>
+                      </button>
+                    );
+                  }
+                  const needsVideo = videoOnly(p) && !video;
+                  const missing = chosen.length - there.length;
+                  return (
+                    <button
+                      type="button"
+                      key={p}
+                      role="switch"
+                      aria-checked={has(p)}
+                      disabled={needsVideo}
+                      onClick={() => setOff((l) => toggle(l, p))}
+                    >
+                      <PlatformIcon platform={p} size={32} />
+                      <span className="grow">
+                        {platformName[p]}
+                        <small>
+                          {needsVideo
+                            ? 'ভিডিও দিলে চালু হবে'
+                            : missing > 0
+                            ? `${bn(missing)}টি ব্র্যান্ডে যুক্ত নেই`
+                            : p === 'tiktok'
+                            ? 'ড্রাফট হয়ে যাবে'
+                            : there.map((c) => c.name).join(', ')}
+                        </small>
+                      </span>
+                      <i className="switch" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="card">
+            <h2><b>{bn(3)}</b> ছবি বা ভিডিও, আর ক্যাপশন</h2>
+            <Images paths={media} remove={(path) => setMedia((l) => l.filter((x) => x !== path))} />
+            {!video && media.length < 10 && (
+              <label className={`drop${media.length ? ' small' : ''}`}>
+                <Icon name="media" size={26} />
+                <span>{busy || (media.length ? 'আরও ছবি দিন' : 'ছবি বা ভিডিও দিন')}</span>
+                {!media.length && <small>ছবি ১০টা পর্যন্ত, অথবা একটা MP4 ভিডিও (৫০ MB)</small>}
+                <input type="file" accept="image/jpeg,image/png,video/mp4" multiple disabled={!!busy} onChange={upload} />
+              </label>
+            )}
+            <textarea
+              rows={5}
+              aria-label="ক্যাপশন"
+              placeholder="ক্যাপশন লিখুন…"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
             />
-          </label>
-          <label>
-            কারা দেখবে
-            <select value={options.privacy} onChange={(e) => setOptions({ ...options, privacy: e.target.value })}>
-              <option value="public">সবাই (Public)</option>
-              <option value="unlisted">যার কাছে লিংক আছে (Unlisted)</option>
-              <option value="private">শুধু আমি (Private)</option>
-            </select>
-          </label>
-          <label className="row tick">
-            <input
-              type="checkbox"
-              checked={options.kids}
-              onChange={(e) => setOptions({ ...options, kids: e.target.checked })}
-            />
-            ভিডিওটা বাচ্চাদের জন্য বানানো
-          </label>
-        </fieldset>
-      )}
-      <label>
-        লেখা
-        <textarea rows={8} value={content} onChange={(e) => setContent(e.target.value)} />
-      </label>
-      <small className={telegram && content.length > limit ? 'over' : ''}>
-        {bn(content.length)}{telegram && ` / ${bn(limit)}`} অক্ষর
-      </small>
-      <Images paths={media} remove={(path) => setMedia((l) => l.filter((x) => x !== path))} />
-      <label className="file">
-        ছবি বা ভিডিও যোগ করুন
-        <input type="file" accept="image/jpeg,image/png,video/mp4" multiple disabled={!!busy} onChange={upload} />
-      </label>
-      <label>
-        কখন যাবে
-        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-      </label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="row">
-        <button className="primary" disabled={!!busy}>{busy || 'শিডিউল করুন'}</button>
-        <button type="button" disabled={!!busy} onClick={askNow}>এখনই পোস্ট করুন</button>
+            {telegram && content.length > limit && <small className="over">{bn(content.length)} / {bn(limit)} অক্ষর</small>}
+            {youtube && (
+              <details>
+                <summary>YouTube-এর শিরোনাম: {shownTitle || 'দেওয়া হয়নি'}</summary>
+                <div className="stack">
+                  <label>
+                    শিরোনাম
+                    <input
+                      maxLength={100}
+                      placeholder={firstLine(content)}
+                      value={options.title}
+                      onChange={(e) => setOptions({ ...options, title: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    কারা দেখবে
+                    <select value={options.privacy} onChange={(e) => setOptions({ ...options, privacy: e.target.value })}>
+                      <option value="public">সবাই (Public)</option>
+                      <option value="unlisted">যার কাছে লিংক আছে (Unlisted)</option>
+                      <option value="private">শুধু আমি (Private)</option>
+                    </select>
+                  </label>
+                  <label className="row tick">
+                    <input
+                      type="checkbox"
+                      checked={options.kids}
+                      onChange={(e) => setOptions({ ...options, kids: e.target.checked })}
+                    />
+                    ভিডিওটা বাচ্চাদের জন্য বানানো
+                  </label>
+                </div>
+              </details>
+            )}
+          </section>
+
+          <section className="card">
+            <h2><b>{bn(4)}</b> কখন যাবে?</h2>
+            <div className="either">
+              <button type="button" aria-pressed={!later} onClick={() => setLater(false)}>এখনই</button>
+              <button type="button" aria-pressed={later} onClick={() => setLater(true)}>পরে</button>
+            </div>
+            {later && (
+              <input type="datetime-local" aria-label="সময়" value={when} onChange={(e) => setWhen(e.target.value)} />
+            )}
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="primary wide" disabled={!!busy}>
+              {busy || (later ? (post ? 'বদল সেভ করুন' : 'শিডিউল করুন') : 'পোস্ট করুন')}
+            </button>
+          </section>
+        </form>
+        <Preview channels={picked} title={shownTitle} content={content} media={media} />
       </div>
-    </form>
-    <Preview channels={picked} title={options.title} content={content} media={media} />
-    <dialog ref={dialog} aria-labelledby="ask-title">
-      <h2 id="ask-title">{bn(picked.length)}টি জায়গায় এখনই পোস্ট হবে</h2>
-      <ul className="targets">
-        {picked.map((c) => (
-          <li key={c.id} className="who">
-            <Avatar channel={c} />
-            <span>{c.name} <small>{platformName[c.platform]}</small></span>
-          </li>
-        ))}
-      </ul>
-      <div className="row">
+      <dialog ref={dialog} aria-labelledby="ask-title">
+        <h2 id="ask-title">এখনই {bn(picked.length)} জায়গায় যাবে</h2>
+        <ul className="targets">
+          {picked.map((c) => (
+            <li key={c.id} className="who">
+              <PlatformIcon platform={c.platform} size={32} />
+              <span className="grow">{platformName[c.platform]} <small>{c.name}</small></span>
+            </li>
+          ))}
+        </ul>
         <button
           type="button"
-          className="primary"
+          className="primary wide"
           onClick={() => {
             dialog.current?.close();
             save(true);
@@ -245,9 +311,8 @@ export const Composer = ({
         >
           হ্যাঁ, পোস্ট করুন
         </button>
-        <button type="button" autoFocus onClick={() => dialog.current?.close()}>ফিরে যান</button>
-      </div>
-    </dialog>
-    </div>
+        <button type="button" className="wide" autoFocus onClick={() => dialog.current?.close()}>ফিরে যান</button>
+      </dialog>
+    </>
   );
 };

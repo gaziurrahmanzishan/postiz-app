@@ -12,7 +12,15 @@ export const db = createClient(
 );
 
 export type Platform = 'telegram' | 'facebook' | 'youtube' | 'tiktok';
-export type Channel = { id: string; platform: Platform; name: string; username: string | null; external_id: string };
+export type Channel = {
+  id: string;
+  platform: Platform;
+  name: string;
+  username: string | null;
+  external_id: string;
+  brand_id: string | null;
+};
+export type Brand = { id: string; name: string };
 export type Target = {
   id: string;
   channel_id: string | null;
@@ -38,6 +46,9 @@ export const platformName: Record<Platform, string> = {
   youtube: 'YouTube',
   tiktok: 'TikTok',
 };
+export const platforms = ['facebook', 'youtube', 'tiktok', 'telegram'] as const;
+// These two take nothing but a video
+export const videoOnly = (p: Platform) => p === 'youtube' || p === 'tiktok';
 export const isVideo = (path = '') => path.endsWith('.mp4');
 
 const messages: Record<string, string> = {
@@ -66,8 +77,11 @@ const messages: Record<string, string> = {
   youtube_api_off: 'Google Cloud-এ "YouTube Data API v3" চালু করা হয়নি। চালু করে আবার চেষ্টা করুন।',
   youtube_limit: 'YouTube-এর আজকের আপলোডের সীমা শেষ। কাল আবার পাঠান।',
   tiktok_pending: 'TikTok-এ আগের ড্রাফট জমে আছে। TikTok অ্যাপে সেগুলো পোস্ট করে বা মুছে আবার পাঠান।',
-  reconnect: 'এই চ্যানেলের সংযোগের মেয়াদ শেষ। "চ্যানেল" পাতা থেকে আবার যুক্ত করুন।',
+  reconnect: 'এই চ্যানেলের সংযোগের মেয়াদ শেষ। "ব্র্যান্ড" পাতা থেকে আবার যুক্ত করুন।',
   unknown_result: 'পোস্টটা গেছে কি না নিশ্চিত হওয়া যায়নি। আবার পাঠানোর আগে চ্যানেলটা দেখে নিন।',
+  brand_name: 'ব্র্যান্ডের একটা নাম দিন, সর্বোচ্চ ৮০ অক্ষর।',
+  brand_not_empty: 'আগে এই ব্র্যান্ডের সব প্ল্যাটফর্ম সরান, তারপর ব্র্যান্ডটা মুছুন।',
+  slot_taken: 'এই ব্র্যান্ডে আগে থেকেই অন্য একটা অ্যাকাউন্ট যুক্ত আছে। আগে সেটা সরান, অথবা ঠিক অ্যাকাউন্ট দিয়ে লগইন করুন।',
   try_again: 'সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।',
 };
 // Our own codes get a Bangla text, a platform's own reason is shown as it came
@@ -91,4 +105,6 @@ const two = (n: number) => String(n).padStart(2, '0');
 // The value a datetime-local input wants, in the time of this device
 export const inputTime = (d: Date) =>
   `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+export const postTitle = (p: Post) =>
+  p.content.trim().split('\n')[0] || p.options.title || (isVideo(p.media[0]) ? 'ভিডিও' : 'ছবি');
 export const editable = (p: Post) => p.postkori_targets.every((t) => t.status === 'pending' && !t.attempts);

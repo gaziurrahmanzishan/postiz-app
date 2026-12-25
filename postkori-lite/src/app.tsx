@@ -1,14 +1,17 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { cameToReset, Channel, db, linkExpired, Post } from './lib';
-import { cameFromLogin } from './login';
+import { Brand, cameToReset, Channel, db, linkExpired, Post } from './lib';
+import { cameBack } from './login';
+import { Icon, IconName } from './icons';
+import { Start } from './start';
 import { Calendar } from './calendar';
 import { Composer } from './composer';
-import { Channels } from './channels';
+import { Brands } from './brands';
+import { Settings } from './settings';
 
 export const Logo = () => (
   <div className="logo">
-    <img src="/icon.svg" alt="" width={34} height={34} />
+    <img src="/icon.svg" alt="" width={38} height={38} />
     <span>PostKori</span>
   </div>
 );
@@ -134,24 +137,34 @@ const NewPassword = ({ done }: { done: () => void }) => {
   );
 };
 
-type Tab = 'calendar' | 'compose' | 'channels';
+type Tab = 'home' | 'calendar' | 'compose' | 'brands' | 'settings';
+const tabs: [Tab, IconName, string][] = [
+  ['home', 'home', 'হোম'],
+  ['calendar', 'calendar', 'ক্যালেন্ডার'],
+  ['compose', 'plus', 'পোস্ট'],
+  ['brands', 'brands', 'ব্র্যান্ড'],
+  ['settings', 'settings', 'সেটিংস'],
+];
 
 const Home = ({ userId }: { userId: string }) => {
-  const [tab, setTab] = useState<Tab>(cameFromLogin ? 'channels' : 'calendar');
+  const [tab, setTab] = useState<Tab>(cameBack ? 'brands' : 'home');
   const [day, setDay] = useState(() => new Date());
   const [editing, setEditing] = useState<Post | null>(null);
+  // The brand a new post starts with, or the one that is open on the brands screen
+  const [brandId, setBrandId] = useState(cameBack?.brand || '');
   const [member, setMember] = useState<boolean | null>(null);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [failed, setFailed] = useState(false);
-  const [only, setOnly] = useState('');
 
   const month = `${day.getFullYear()}-${day.getMonth()}`;
   const load = useCallback(async () => {
     const [year, m] = month.split('-').map(Number);
-    const [mine, list, items] = await Promise.all([
+    const [mine, groups, list, items] = await Promise.all([
       db.from('postkori_members').select('user_id'),
-      db.from('postkori_channels').select('id, platform, name, username, external_id').order('created_at'),
+      db.from('postkori_brands').select('id, name').order('created_at'),
+      db.from('postkori_channels').select('id, platform, name, username, external_id, brand_id').order('created_at'),
       db
         .from('postkori_posts')
         .select('id, content, media, options, scheduled_at, postkori_targets (id, channel_id, channel_name, platform, status, attempts, url, error)')
@@ -160,10 +173,11 @@ const Home = ({ userId }: { userId: string }) => {
         .lt('scheduled_at', new Date(year, m + 1, 8).toISOString())
         .order('scheduled_at'),
     ]);
-    const broken = !!(mine.error || list.error || items.error);
+    const broken = !!(mine.error || groups.error || list.error || items.error);
     setFailed(broken);
     if (broken) return;
     setMember(mine.data!.length > 0);
+    setBrands(groups.data as Brand[]);
     setChannels(list.data as Channel[]);
     setPosts(items.data as Post[]);
   }, [month]);
@@ -174,9 +188,11 @@ const Home = ({ userId }: { userId: string }) => {
     return () => clearInterval(timer);
   }, [load]);
 
-  const open = (next: Tab, post: Post | null = null) => {
+  const open = (next: Tab, brand = '', post: Post | null = null) => {
     setEditing(post);
+    setBrandId(brand);
     setTab(next);
+    setDay(new Date());
     window.scrollTo(0, 0);
   };
 
@@ -202,56 +218,75 @@ const Home = ({ userId }: { userId: string }) => {
     );
   }
 
-  const tabs: [Tab, string][] = [
-    ['calendar', 'ক্যালেন্ডার'],
-    ['compose', 'নতুন পোস্ট'],
-    ['channels', 'চ্যানেল'],
-  ];
+  const shared = { posts, brands, channels };
   return (
-    <>
-      <header>
+    <div className="shell">
+      <aside>
         <Logo />
         <nav>
-          {tabs.map(([id, label]) => (
-            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}>
-              {label}
+          {tabs.map(([id, icon, label]) => (
+            <button key={id} className={id === 'compose' ? 'add' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}>
+              <Icon name={icon} />
+              <span>{label}</span>
             </button>
           ))}
         </nav>
-        <button className="quiet" onClick={() => db.auth.signOut()}>বের হোন</button>
-      </header>
+      </aside>
       <main>
         {failed && <p className="error" role="alert">নতুন তথ্য আনা যাচ্ছে না। নিচে আগের তথ্য দেখছেন।</p>}
+        {tab === 'home' && (
+          <Start
+            {...shared}
+            write={(brand) => open('compose', brand)}
+            addBrand={() => open('brands')}
+            show={(at) => {
+              open('calendar');
+              setDay(at);
+            }}
+          />
+        )}
         {tab === 'calendar' && (
           <Calendar
-            posts={posts}
-            channels={channels}
-            only={only}
-            setOnly={setOnly}
+            {...shared}
             day={day}
             setDay={setDay}
             reload={load}
-            edit={(p) => open('compose', p)}
-            write={() => open('compose')}
+            edit={(p) => open('compose', '', p)}
+            write={(brand) => {
+              open('compose', brand);
+              setDay(day);
+            }}
           />
         )}
         {tab === 'compose' && (
           <Composer
-            key={editing?.id || 'new'}
+            key={editing?.id || `new-${brandId}`}
             post={editing}
+            brandId={brandId}
             day={day}
             userId={userId}
+            brands={brands}
             channels={channels}
-            connect={() => open('channels')}
+            openBrand={(id) => open('brands', id)}
             done={(at) => {
+              open('calendar');
               setDay(at);
               load();
-              open('calendar');
             }}
           />
         )}
-        {tab === 'channels' && <Channels channels={channels} reload={load} />}
+        {tab === 'brands' && (
+          <Brands
+            brands={brands}
+            channels={channels}
+            openId={brandId}
+            open={(id) => open('brands', id)}
+            write={(id) => open('compose', id)}
+            reload={load}
+          />
+        )}
+        {tab === 'settings' && <Settings />}
       </main>
-    </>
+    </div>
   );
 };

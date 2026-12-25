@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Avatar } from './avatar';
-import { bn, Channel, dayTitle, db, editable, explain, isVideo, monthTitle, platformName, Post, rpc, sameDay, Target, time } from './lib';
+import { BrandAvatar } from './avatar';
+import { PlatformIcon } from './icons';
+import { bn, Brand, Channel, dayTitle, db, editable, explain, isVideo, monthTitle, platformName, Post, postTitle, rpc, sameDay, Target, time } from './lib';
 
 const statusText: Record<Target['status'], string> = {
   pending: 'অপেক্ষায়',
@@ -8,16 +9,20 @@ const statusText: Record<Target['status'], string> = {
   published: 'পাঠানো হয়েছে',
   failed: 'যায়নি',
 };
-const worst = (post: Post) =>
+export type Status = Target['status'];
+export const worst = (post: Post): Status =>
   (['failed', 'publishing', 'pending', 'published'] as const).find((s) =>
     post.postkori_targets.some((t) => t.status === s)
   ) || 'pending';
+const brandIds = (post: Post, channels: Channel[]) =>
+  post.postkori_targets.map((t) => channels.find((c) => c.id === t.channel_id)?.brand_id);
+export const brandOf = (post: Post, brands: Brand[], channels: Channel[]) =>
+  brands.find((b) => brandIds(post, channels).includes(b.id));
 
 export const Calendar = ({
   posts: all,
+  brands,
   channels,
-  only,
-  setOnly,
   day,
   setDay,
   reload,
@@ -25,18 +30,16 @@ export const Calendar = ({
   write,
 }: {
   posts: Post[];
+  brands: Brand[];
   channels: Channel[];
-  only: string;
-  setOnly: (id: string) => void;
   day: Date;
   setDay: (d: Date) => void;
   reload: () => void;
   edit: (p: Post) => void;
-  write: () => void;
+  write: (brand: string) => void;
 }) => {
-  // A channel that was removed meanwhile must not leave the calendar empty
-  const filter = channels.some((c) => c.id === only) ? only : '';
-  const posts = filter ? all.filter((p) => p.postkori_targets.some((t) => t.channel_id === filter)) : all;
+  const [only, setOnly] = useState('');
+  const posts = only ? all.filter((p) => brandIds(p, channels).includes(only)) : all;
   const first = new Date(day.getFullYear(), day.getMonth(), 1);
   // Saturday starts the week in Bangladesh
   const lead = (first.getDay() + 1) % 7;
@@ -50,25 +53,29 @@ export const Calendar = ({
   const today = of(day);
 
   return (
+    <>
+    <h1>ক্যালেন্ডার</h1>
+    {brands.length > 1 && (
+      <div className="filters">
+        <button aria-pressed={!only} onClick={() => setOnly('')}>সব ব্র্যান্ড</button>
+        {brands.map((b) => (
+          <button key={b.id} aria-pressed={only === b.id} onClick={() => setOnly(only === b.id ? '' : b.id)}>
+            <BrandAvatar brand={b} channels={channels} size={24} />
+            <span>{b.name}</span>
+          </button>
+        ))}
+      </div>
+    )}
     <div className="split wide">
       <section className="card">
         <div className="row between">
-          <h1>{monthTitle(day)}</h1>
+          <h2>{monthTitle(day)}</h2>
           <div className="row">
             <button onClick={() => move(-1)} aria-label="আগের মাস">‹</button>
             <button onClick={() => setDay(new Date())}>আজ</button>
             <button onClick={() => move(1)} aria-label="পরের মাস">›</button>
           </div>
         </div>
-        {channels.length > 1 && (
-          <label className="filter">
-            <span>কোন পেজের পোস্ট</span>
-            <select value={filter} onChange={(e) => setOnly(e.target.value)}>
-              <option value="">সব পেজ ও চ্যানেল</option>
-              {channels.map((c) => <option key={c.id} value={c.id}>{c.name} ({platformName[c.platform]})</option>)}
-            </select>
-          </label>
-        )}
         <div className="grid">
           {['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র'].map((name) => (
             <div key={name} className="weekday">{name}</div>
@@ -88,7 +95,7 @@ export const Calendar = ({
                   {items.slice(0, 2).map((p) => (
                     <span key={p.id} className={`entry ${worst(p)}`}>
                       <b>{time(p.scheduled_at)}</b>
-                      <span>{p.options.title || p.content.trim() || (isVideo(p.media[0]) ? 'ভিডিও' : 'ছবি')}</span>
+                      <span>{postTitle(p)}</span>
                     </span>
                   ))}
                   {items.length > 2 && <small>আরও {bn(items.length - 2)}টি</small>}
@@ -105,23 +112,28 @@ export const Calendar = ({
         <h2>{dayTitle(day)}</h2>
         {!today.length && (
           <div className="card empty">
-            <p>{filter ? 'এই দিনে এই পেজের কোনো পোস্ট নেই।' : 'এই দিনে কোনো পোস্ট নেই।'}</p>
-            <button className="primary" onClick={write}>পোস্ট লিখুন</button>
+            <p>{only ? 'এই দিনে এই ব্র্যান্ডের কোনো পোস্ট নেই।' : 'এই দিনে কোনো পোস্ট নেই।'}</p>
+            <button className="primary" onClick={() => write(only)}>পোস্ট লিখুন</button>
           </div>
         )}
-        {today.map((p) => <PostCard key={p.id} post={p} channels={channels} reload={reload} edit={edit} />)}
+        {today.map((p) => (
+          <PostCard key={p.id} post={p} brand={brandOf(p, brands, channels)} channels={channels} reload={reload} edit={edit} />
+        ))}
       </section>
     </div>
+    </>
   );
 };
 
 const PostCard = ({
   post,
+  brand,
   channels,
   reload,
   edit,
 }: {
   post: Post;
+  brand?: Brand;
   channels: Channel[];
   reload: () => void;
   edit: (p: Post) => void;
@@ -139,8 +151,13 @@ const PostCard = ({
   const sent = post.postkori_targets.some((t) => t.status === 'published');
   return (
     <article className="card">
-      <strong>{time(post.scheduled_at)}</strong>
-      {post.options.title && <strong className="content">{post.options.title}</strong>}
+      <div className="who">
+        {brand && <BrandAvatar brand={brand} channels={channels} size={44} />}
+        <span className="grow">
+          <strong>{brand?.name || post.postkori_targets[0]?.channel_name}</strong>
+          <small>{time(post.scheduled_at)}</small>
+        </span>
+      </div>
       {post.content && <p className="content">{post.content}</p>}
       <Images paths={post.media} />
       <ul className="targets">
@@ -148,14 +165,8 @@ const PostCard = ({
           <li key={t.id}>
             <div className="row between">
               <span className="who">
-                <Avatar
-                  channel={{
-                    platform: t.platform,
-                    name: t.channel_name,
-                    external_id: channels.find((c) => c.id === t.channel_id)?.external_id || '',
-                  }}
-                />
-                <span>{t.channel_name} <small>{platformName[t.platform]}</small></span>
+                <PlatformIcon platform={t.platform} />
+                <span>{platformName[t.platform]} <small>{t.channel_name}</small></span>
               </span>
               <span className={`badge ${t.status}`}>
                 {t.platform === 'tiktok' && t.status === 'published' ? 'ড্রাফট গেছে' : statusText[t.status]}

@@ -20,12 +20,12 @@ async function rpc(name: string, args: Record<string, unknown>) {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(args),
   });
-  if (!res.ok) throw new Error(`rpc ${name} ${res.status}`);
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.message || `rpc ${name} ${res.status}`);
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
 
-async function connectTelegram(user: string, token: string, code: string) {
+async function connectTelegram(user: string, brand: string | null, token: string, code: string) {
   if (!/^\d+:[\w-]{30,}$/.test(token)) return { error: 'bad_token' };
   if (!/^[a-z0-9]{8,20}$/.test(code)) return { error: 'bad_code' };
   const call = async (method: string, body: unknown = {}) =>
@@ -59,13 +59,14 @@ async function connectTelegram(user: string, token: string, code: string) {
     p_name: post.chat.title,
     p_username: post.chat.username || null,
     p_token: token,
+    p_brand: brand,
   });
   // Tidy up, it is fine when the bot may not delete
   await call('deleteMessage', { chat_id: post.chat.id, message_id: post.message_id }).catch(() => null);
   return { connected: post.chat.title };
 }
 
-async function connectFacebook(user: string, token: string, pageId?: string) {
+async function connectFacebook(user: string, brand: string | null, token: string, pageId?: string) {
   const call = async (path: string) =>
     (
       await fetch(`${facebookApi}/${path}`, {
@@ -81,6 +82,7 @@ async function connectFacebook(user: string, token: string, pageId?: string) {
       p_name: page.name,
       p_username: null,
       p_token: pageToken,
+      p_brand: brand,
     });
     return { connected: page.name };
   };
@@ -104,7 +106,13 @@ async function saveApp(user: string, platform: string, id: string, secret: strin
 }
 
 // The user came back from the login page of Google or TikTok with a one-time code
-async function connectLogin(user: string, platform: 'youtube' | 'tiktok', code: string, redirect_uri: string) {
+async function connectLogin(
+  user: string,
+  brand: string | null,
+  platform: 'youtube' | 'tiktok',
+  code: string,
+  redirect_uri: string
+) {
   const [app] = await rpc('postkori_get_app', { p_user: user, p_platform: platform });
   if (!app) return { error: 'bad_app' };
   const google = platform === 'youtube';
@@ -144,6 +152,7 @@ async function connectLogin(user: string, platform: 'youtube' | 'tiktok', code: 
     p_name: channel.name,
     p_username: channel.username,
     p_token: token.refresh_token,
+    p_brand: brand,
   });
   return { connected: channel.name };
 }
@@ -156,23 +165,24 @@ Deno.serve(async (req) => {
     });
     const user = auth.ok ? (await auth.json()).id : null;
     if (!user || !(await rpc('postkori_member_check', { p_user: user }))) return reply({ error: 'not_allowed' });
-    const { platform, token, code, page_id, client_id, client_secret, redirect_uri } = await req.json();
+    const { platform, token, code, page_id, client_id, client_secret, redirect_uri, brand_id } = await req.json();
+    const brand = brand_id || null;
     if (platform === 'youtube' || platform === 'tiktok') {
       return reply(
         client_id
           ? await saveApp(user, platform, String(client_id).trim(), String(client_secret || '').trim())
-          : await connectLogin(user, platform, String(code || ''), String(redirect_uri || ''))
+          : await connectLogin(user, brand, platform, String(code || ''), String(redirect_uri || ''))
       );
     }
     const clean = String(token || '').trim();
     if (!clean) return reply({ error: 'bad_token' });
     return reply(
       platform === 'telegram'
-        ? await connectTelegram(user, clean, String(code || ''))
-        : await connectFacebook(user, clean, page_id)
+        ? await connectTelegram(user, brand, clean, String(code || ''))
+        : await connectFacebook(user, brand, clean, page_id)
     );
-  } catch {
+  } catch (err) {
     // Not logged on purpose, the error could hold a token
-    return reply({ error: 'try_again' });
+    return reply({ error: err instanceof Error && err.message === 'slot_taken' ? 'slot_taken' : 'try_again' });
   }
 });

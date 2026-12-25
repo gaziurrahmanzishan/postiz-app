@@ -9,7 +9,8 @@ the screens are a static site (Vercel), everything else is Supabase.
 - `supabase/functions/postkori-publish` - sends the due posts
 
 Every database object starts with `postkori_`, so it can share a Supabase project with another app.
-YouTube and TikTok use the user's own developer app, saved on the channels screen. TikTok videos arrive as
+A brand groups one Facebook page, YouTube channel, TikTok account and Telegram channel. A post is aimed at a brand.
+YouTube and TikTok use the user's own developer app, saved on the settings screen. TikTok videos arrive as
 drafts, because TikTok does not approve direct posting for apps that serve their owner's accounts.
 A video may be 50 MB (the limit of the free Supabase plan) and is deleted a day after it was sent.
 
