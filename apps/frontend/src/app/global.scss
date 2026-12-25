@@ -595,7 +595,7 @@ html[dir='rtl'] [dir='ltr'] {
 //
 
 .ProseMirror {
-  font-family: Arial;
+  font-family: Arial, var(--font-bangla);
 }
 
 .ProseMirror:focus {

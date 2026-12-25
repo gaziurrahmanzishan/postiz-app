@@ -6,7 +6,7 @@ import 'react-tooltip/dist/react-tooltip.css';
 import '@copilotkit/react-ui/styles.css';
 import LayoutContext from '@gitroom/frontend/components/layout/layout.context';
 import { ReactNode } from 'react';
-import { hindSiliguri } from '@gitroom/frontend/fonts/hind-siliguri/hind.siliguri.font';
+import { anekBangla } from '@gitroom/frontend/fonts/anek-bangla/anek.bangla.font';
 import { jakartaSans } from '@gitroom/frontend/fonts/plus-jakarta-sans/plus.jakarta.sans.font';
 import PlausibleProvider from 'next-plausible';
 import clsx from 'clsx';
@@ -49,9 +49,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </head>
       <ChangeDirClient />
       <body
-        className={clsx(jakartaSans.className, 'dark text-primary !bg-primary')}
+        className={clsx(
+          jakartaSans.className,
+          anekBangla.variable,
+          'dark text-primary !bg-primary'
+        )}
         style={{
-          fontFamily: `${jakartaSans.style.fontFamily}, ${hindSiliguri.style.fontFamily}`,
+          fontFamily: `${jakartaSans.style.fontFamily}, ${anekBangla.style.fontFamily}`,
         }}
       >
         <VariableContextComponent
