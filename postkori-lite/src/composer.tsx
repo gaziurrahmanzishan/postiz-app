@@ -142,7 +142,7 @@ export const Composer = ({
     return (
       <section className="card empty narrow">
         <h1>আগে একটা ব্র্যান্ড যোগ করুন</h1>
-        <p>ব্র্যান্ডের Facebook পেজ যুক্ত করলেই পোস্ট শুরু করতে পারবেন।</p>
+        <p>ব্র্যান্ডে Facebook, YouTube বা TikTok-এর যেকোনো একটা যুক্ত করলেই পোস্ট শুরু করতে পারবেন।</p>
         <button className="primary" onClick={() => openBrand('')}>ব্র্যান্ড যোগ করুন</button>
       </section>
     );

@@ -49,21 +49,24 @@ export const Brands = ({
       </div>
       {adding && (
         <section className="card">
-          <h2>নতুন ব্র্যান্ডের Facebook পেজ</h2>
-          <p className="hint">যে পেজ বাছবেন, তার নামেই ব্র্যান্ড তৈরি হবে।</p>
-          <Facebook
-            channels={channels}
-            connected={(name) => {
-              setAdded(name);
-              reload();
-            }}
-          />
+          <h2>নতুন ব্র্যান্ড</h2>
           <NewBrand
             made={async (id) => {
               await reload();
               open(id);
             }}
           />
+          <details>
+            <summary>অথবা Facebook পেজ থেকে সরাসরি আনুন</summary>
+            <p className="hint">যে পেজ বাছবেন, তার নামেই ব্র্যান্ড তৈরি হবে।</p>
+            <Facebook
+              channels={channels}
+              connected={(name) => {
+                setAdded(name);
+                reload();
+              }}
+            />
+          </details>
         </section>
       )}
       {added && <p className="success" role="status">"{added}" যোগ হয়েছে।</p>}
@@ -96,21 +99,25 @@ export const Brands = ({
 
 const NewBrand = ({ made }: { made: (id: string) => void }) => {
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setBusy(true);
     const { data, error } = await db.rpc('postkori_save_brand', { p_id: null, p_name: new FormData(e.currentTarget).get('name') });
+    setBusy(false);
     if (error) return setError(explainOr(error.message));
     made(data);
   };
   return (
-    <details>
-      <summary>Facebook পেজ ছাড়া ব্র্যান্ড বানান</summary>
-      <form className="row" onSubmit={save}>
-        <input name="name" aria-label="ব্র্যান্ডের নাম" placeholder="ব্র্যান্ডের নাম" maxLength={80} required />
-        <button>বানান</button>
-      </form>
+    <form className="stack" onSubmit={save}>
+      <label>
+        ব্র্যান্ডের নাম
+        <input name="name" maxLength={80} required autoFocus />
+        <small>এর পরে Facebook, YouTube বা TikTok, যেটা দরকার সেটা যুক্ত করবেন।</small>
+      </label>
       {error && <p className="error" role="alert">{error}</p>}
-    </details>
+      <button className="primary" disabled={busy}>{busy ? 'বানাচ্ছি…' : 'ব্র্যান্ড বানান'}</button>
+    </form>
   );
 };
 
@@ -158,6 +165,7 @@ const BrandPage = ({
         <h1 className="grow">{brand.name}</h1>
       </div>
       {mine.length > 0 && <button className="primary wide" onClick={write}>এই ব্র্যান্ডের পোস্ট বানান</button>}
+      {!mine.length && <p className="hint">যেকোনো একটা প্ল্যাটফর্ম যুক্ত করলেই পোস্ট করা যাবে। বাকিগুলো পরে যুক্ত করতে পারেন, না করলেও চলবে।</p>}
       {added && <p className="success" role="status">"{added}" যুক্ত হয়েছে।</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {platforms.map((p) => {
