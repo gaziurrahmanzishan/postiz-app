@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Channel, db, Post } from './lib';
+import { cameToReset, Channel, db, linkExpired, Post } from './lib';
 import { Calendar } from './calendar';
 import { Composer } from './composer';
 import { Channels } from './channels';
@@ -14,6 +14,7 @@ export const Logo = () => (
 
 export const App = () => {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [resetting, setResetting] = useState(cameToReset);
   useEffect(() => {
     db.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = db.auth.onAuthStateChange((_event, next) => setSession(next));
@@ -21,43 +22,112 @@ export const App = () => {
   }, []);
 
   if (session === undefined) return null;
+  if (session && resetting) return <NewPassword done={() => setResetting(false)} />;
   return session ? <Home key={session.user.id} userId={session.user.id} /> : <Login />;
 };
 
 const Login = () => {
-  const [error, setError] = useState('');
+  const [forgot, setForgot] = useState(false);
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState(linkExpired ? 'লিংকটার মেয়াদ শেষ, অথবা আগেই ব্যবহার হয়েছে। নতুন লিংক নিন।' : '');
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    const password = String(new FormData(e.currentTarget).get('password'));
     setBusy(true);
-    const { error } = await db.auth.signInWithPassword({
-      email: String(form.get('email')),
-      password: String(form.get('password')),
-    });
+    setError('');
+    const { error } = forgot
+      ? await db.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/` })
+      : await db.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) {
       setError(
         error.code === 'invalid_credentials'
           ? 'ইমেইল বা পাসওয়ার্ড ঠিক নেই।'
-          : 'এখন ঢোকা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।'
+          : error.status === 429
+          ? 'অনেকবার চেষ্টা হয়েছে। এক ঘণ্টা পরে আবার চেষ্টা করুন।'
+          : 'এখন কাজটা করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।'
       );
+    } else if (forgot) {
+      setSent(true);
     }
+  };
+  const swap = () => {
+    setForgot(!forgot);
+    setSent(false);
+    setError('');
   };
   return (
     <main className="login">
       <form className="card" onSubmit={submit}>
         <Logo />
+        {forgot && <h1>পাসওয়ার্ড ভুলে গেছেন?</h1>}
+        {sent ? (
+          <p className="success" role="status">
+            এই ইমেইলে অ্যাকাউন্ট থাকলে একটা লিংক পাঠানো হয়েছে। ইনবক্স আর Spam দেখুন, তারপর লিংকে চাপ দিয়ে নতুন পাসওয়ার্ড দিন।
+          </p>
+        ) : (
+          <>
+            <label>
+              ইমেইল
+              <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            {!forgot && (
+              <label>
+                পাসওয়ার্ড
+                <input name="password" type="password" autoComplete="current-password" required />
+              </label>
+            )}
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="primary" disabled={busy}>
+              {busy ? 'একটু অপেক্ষা করুন…' : forgot ? 'রিসেট লিংক পাঠান' : 'ঢুকুন'}
+            </button>
+          </>
+        )}
+        <button type="button" className="quiet" onClick={swap}>
+          {forgot ? 'লগইনে ফিরে যান' : 'পাসওয়ার্ড ভুলে গেছেন?'}
+        </button>
+      </form>
+    </main>
+  );
+};
+
+const NewPassword = ({ done }: { done: () => void }) => {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const password = String(form.get('password'));
+    if (password !== form.get('again')) return setError('দুই ঘরের পাসওয়ার্ড এক নয়।');
+    setBusy(true);
+    const { error } = await db.auth.updateUser({ password });
+    setBusy(false);
+    if (!error) return done();
+    setError(
+      error.code === 'same_password'
+        ? 'এটা আপনার আগের পাসওয়ার্ড। নতুন একটা দিন।'
+        : error.code === 'weak_password'
+        ? 'পাসওয়ার্ডটা সহজে অনুমান করা যায়। আরও শক্ত একটা দিন।'
+        : 'পাসওয়ার্ড বদলানো যায়নি। আবার চেষ্টা করুন।'
+    );
+  };
+  return (
+    <main className="login">
+      <form className="card" onSubmit={submit}>
+        <Logo />
+        <h1>নতুন পাসওয়ার্ড দিন</h1>
         <label>
-          ইমেইল
-          <input name="email" type="email" autoComplete="username" required />
+          নতুন পাসওয়ার্ড (অন্তত ৮ অক্ষর)
+          <input name="password" type="password" autoComplete="new-password" minLength={8} required />
         </label>
         <label>
-          পাসওয়ার্ড
-          <input name="password" type="password" autoComplete="current-password" required />
+          আবার লিখুন
+          <input name="again" type="password" autoComplete="new-password" required />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'ঢুকছি…' : 'ঢুকুন'}</button>
+        <button className="primary" disabled={busy}>{busy ? 'রাখছি…' : 'পাসওয়ার্ড বদলান'}</button>
       </form>
     </main>
   );

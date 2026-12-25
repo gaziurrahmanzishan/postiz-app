@@ -20,6 +20,8 @@ Tokens are kept in Supabase Vault and never reach the browser. A post whose resu
 3. Give a user of the project access:
    `insert into postkori_members (user_id) select id from auth.users where email = '<email>';`
 4. Deploy this folder to Vercel with the two variables of `.env.example`.
+5. In Supabase, under Authentication > URL Configuration > Redirect URLs, add `https://<app address>/**`.
+   Without it the password reset email opens the site URL of the project instead of this app.
 
 ## Run locally
 

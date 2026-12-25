@@ -1,5 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 
+// Read before the client starts, it takes the values of an email link out of the address
+const link = new URLSearchParams(location.hash.slice(1));
+export const cameToReset = link.get('type') === 'recovery';
+export const linkExpired = link.has('error_code');
+
 export const db = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
