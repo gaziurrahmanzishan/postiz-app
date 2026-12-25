@@ -1,6 +1,6 @@
 # PostKori Lite
 
-A small scheduler for a few Telegram channels and Facebook pages. It needs no server of its own:
+A small scheduler for a few Telegram channels, Facebook pages, YouTube channels and TikTok accounts. It needs no server of its own:
 the screens are a static site (Vercel), everything else is Supabase.
 
 - `src` - the screens (Vite, React)
@@ -9,12 +9,16 @@ the screens are a static site (Vercel), everything else is Supabase.
 - `supabase/functions/postkori-publish` - sends the due posts
 
 Every database object starts with `postkori_`, so it can share a Supabase project with another app.
+YouTube and TikTok use the user's own developer app, saved on the channels screen. TikTok videos arrive as
+drafts, because TikTok does not approve direct posting for apps that serve their owner's accounts.
+A video may be 50 MB (the limit of the free Supabase plan) and is deleted a day after it was sent.
+
 Tokens are kept in Supabase Vault and never reach the browser. A post whose result is unknown
 (timeout, cut connection) is marked as failed and is not resent on its own, so nothing is posted twice.
 
 ## Install
 
-1. Apply the migration, then deploy both functions with `verify_jwt` off (they check the caller themselves).
+1. Apply the migrations in order, then deploy both functions with `verify_jwt` off (they check the caller themselves).
 2. Tell cron where the publisher is:
    `select vault.create_secret('https://<project>.supabase.co/functions/v1/postkori-publish', 'postkori_publish_url');`
 3. Give a user of the project access:

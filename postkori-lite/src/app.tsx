@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { cameToReset, Channel, db, linkExpired, Post } from './lib';
+import { cameFromLogin } from './login';
 import { Calendar } from './calendar';
 import { Composer } from './composer';
 import { Channels } from './channels';
@@ -136,7 +137,7 @@ const NewPassword = ({ done }: { done: () => void }) => {
 type Tab = 'calendar' | 'compose' | 'channels';
 
 const Home = ({ userId }: { userId: string }) => {
-  const [tab, setTab] = useState<Tab>('calendar');
+  const [tab, setTab] = useState<Tab>(cameFromLogin ? 'channels' : 'calendar');
   const [day, setDay] = useState(() => new Date());
   const [editing, setEditing] = useState<Post | null>(null);
   const [member, setMember] = useState<boolean | null>(null);
@@ -153,7 +154,7 @@ const Home = ({ userId }: { userId: string }) => {
       db.from('postkori_channels').select('id, platform, name, username, external_id').order('created_at'),
       db
         .from('postkori_posts')
-        .select('id, content, media, scheduled_at, postkori_targets (id, channel_id, channel_name, platform, status, attempts, url, error)')
+        .select('id, content, media, options, scheduled_at, postkori_targets (id, channel_id, channel_name, platform, status, attempts, url, error)')
         // a week on both sides, the grid shows the edges of the other months
         .gte('scheduled_at', new Date(year, m, -6).toISOString())
         .lt('scheduled_at', new Date(year, m + 1, 8).toISOString())

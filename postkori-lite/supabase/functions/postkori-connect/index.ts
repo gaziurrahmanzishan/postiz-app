@@ -3,6 +3,9 @@ const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const telegramApi = Deno.env.get('POSTKORI_TELEGRAM_API') || 'https://api.telegram.org';
 const facebookApi = Deno.env.get('POSTKORI_FACEBOOK_API') || 'https://graph.facebook.com/v24.0';
+const googleLogin = Deno.env.get('POSTKORI_GOOGLE_LOGIN') || 'https://oauth2.googleapis.com';
+const googleApi = Deno.env.get('POSTKORI_GOOGLE_API') || 'https://www.googleapis.com';
+const tiktokApi = Deno.env.get('POSTKORI_TIKTOK_API') || 'https://open.tiktokapis.com';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -18,7 +21,8 @@ async function rpc(name: string, args: Record<string, unknown>) {
     body: JSON.stringify(args),
   });
   if (!res.ok) throw new Error(`rpc ${name} ${res.status}`);
-  return res.json();
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
 }
 
 async function connectTelegram(user: string, token: string, code: string) {
@@ -93,6 +97,57 @@ async function connectFacebook(user: string, token: string, pageId?: string) {
   return { pages: pages.map((p: any) => ({ id: p.id, name: p.name })) };
 }
 
+async function saveApp(user: string, platform: string, id: string, secret: string) {
+  if (!/^[\w.-]{10,200}$/.test(id) || !/^[\w.-]{10,200}$/.test(secret)) return { error: 'bad_app' };
+  await rpc('postkori_save_app', { p_user: user, p_platform: platform, p_client_id: id, p_secret: secret });
+  return { saved: true };
+}
+
+// The user came back from the login page of Google or TikTok with a one-time code
+async function connectLogin(user: string, platform: 'youtube' | 'tiktok', code: string, redirect_uri: string) {
+  const [app] = await rpc('postkori_get_app', { p_user: user, p_platform: platform });
+  if (!app) return { error: 'bad_app' };
+  const google = platform === 'youtube';
+  const get = async (address: string, init: RequestInit) =>
+    (await fetch(address, { ...init, signal: AbortSignal.timeout(20000) })).json();
+  const token = await get(google ? `${googleLogin}/token` : `${tiktokApi}/v2/oauth/token/`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      [google ? 'client_id' : 'client_key']: app.client_id,
+      client_secret: app.client_secret,
+      code,
+      redirect_uri,
+      grant_type: 'authorization_code',
+    }),
+  });
+  if (token.error === 'invalid_client') return { error: 'bad_app' };
+  if (!token.access_token || !token.refresh_token) return { error: 'login_failed' };
+  // Both let the user untick a permission
+  if (!String(token.scope).includes(google ? 'youtube.upload' : 'video.upload')) return { error: 'permission_missing' };
+
+  const headers = { Authorization: `Bearer ${token.access_token}` };
+  let channel: { id: string; name: string; username: string | null };
+  if (google) {
+    const { items, error } = await get(`${googleApi}/youtube/v3/channels?part=snippet&mine=true`, { headers });
+    if (error) return { error: error.errors?.[0]?.reason === 'accessNotConfigured' ? 'youtube_api_off' : 'permission_missing' };
+    if (!items?.length) return { error: 'no_youtube_channel' };
+    channel = { id: items[0].id, name: items[0].snippet.title, username: items[0].snippet.customUrl || null };
+  } else {
+    const { data } = await get(`${tiktokApi}/v2/user/info/?fields=open_id,display_name`, { headers });
+    if (!data?.user?.open_id) return { error: 'permission_missing' };
+    channel = { id: data.user.open_id, name: data.user.display_name, username: null };
+  }
+  await rpc('postkori_add_channel', {
+    p_user: user,
+    p_platform: platform,
+    p_external_id: channel.id,
+    p_name: channel.name,
+    p_username: channel.username,
+    p_token: token.refresh_token,
+  });
+  return { connected: channel.name };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
@@ -101,7 +156,14 @@ Deno.serve(async (req) => {
     });
     const user = auth.ok ? (await auth.json()).id : null;
     if (!user || !(await rpc('postkori_member_check', { p_user: user }))) return reply({ error: 'not_allowed' });
-    const { platform, token, code, page_id } = await req.json();
+    const { platform, token, code, page_id, client_id, client_secret, redirect_uri } = await req.json();
+    if (platform === 'youtube' || platform === 'tiktok') {
+      return reply(
+        client_id
+          ? await saveApp(user, platform, String(client_id).trim(), String(client_secret || '').trim())
+          : await connectLogin(user, platform, String(code || ''), String(redirect_uri || ''))
+      );
+    }
     const clean = String(token || '').trim();
     if (!clean) return reply({ error: 'bad_token' });
     return reply(
@@ -110,7 +172,7 @@ Deno.serve(async (req) => {
         : await connectFacebook(user, clean, page_id)
     );
   } catch {
-    // Not logged on purpose, a Telegram address holds the token
+    // Not logged on purpose, the error could hold a token
     return reply({ error: 'try_again' });
   }
 });
